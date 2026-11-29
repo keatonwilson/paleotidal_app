@@ -28,6 +28,8 @@ function(input, output, session) {
     view = statics[[1]]$view
     leaflet::leaflet() |>
       leaflet::setView(lng = view$lng, lat = view$lat, zoom = view$zoom) |>
+      # above the layer images (overlayPane, 400) so the outline covers their edge
+      leaflet::addMapPane("outline", zIndex = 450) |>
       leaflet::addScaleBar("bottomleft",
                            options = leaflet::scaleBarOptions(imperial = FALSE)) |>
       # "Reset view" button; the click is handled by the observer below
@@ -76,7 +78,19 @@ function(input, output, session) {
                            fillOpacity = 0,
                            options = leaflet::pathOptions(clickable = FALSE)) |>
       leaflet::removeMarker(layerId = "click_mark") |>
-      leaflet::removeShape(layerId = "click_cell")
+      leaflet::removeShape(layerId = "click_cell") |>
+      leaflet::clearGroup("outline")
+
+    # smoothed edge of the model domain, over the jagged raster edge. Weight is
+    # in screen pixels, so it stays the same at every zoom.
+    if (!is.null(static$outline)) {
+      leaflet::addPolylines(proxy, lng = static$outline$lng, lat = static$outline$lat,
+                            group = "outline",
+                            weight = 3,
+                            opacity = 1,
+                            color = "#808080",
+                            options = leaflet::pathOptions(interactive = FALSE, pane = "outline"))
+    }
   })
 
   # Reset view button: back to the selected region's start view
