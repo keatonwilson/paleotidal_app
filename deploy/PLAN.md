@@ -14,7 +14,7 @@ To keep this low-maintenance, the Space files live in this repo and a GitHub Act
 ### 1. `deploy/hf/README.md`: Space settings
 ```yaml
 ---
-title: Paleotidal
+title: "PALTIDE+"
 emoji: 🌊
 colorFrom: blue
 colorTo: green
