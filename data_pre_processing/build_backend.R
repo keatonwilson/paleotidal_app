@@ -310,7 +310,8 @@ build_paltide2 = function(region, label, view, dir) {
     mask[cell_of(xyz)] = as.integer(xyz$value)
     stopifnot(!anyNA(mask), mask %in% 1:3)
     # water trapped between ice and land passes the model's wet test but isn't sea (#121)
-    stranded = mask == 2 & !ocean_connected(mask, length(xs))
+    # not at 0 ka: there it only catches real fjords whose mouths are narrower than a cell
+    stranded = year > 0 & mask == 2 & !ocean_connected(mask, length(xs))
     stranded_cells[[year + 1]] = which(stranded)
     full = list()
     for (prefix in names(layers)) {
