@@ -33,6 +33,22 @@ crop_coast = function(xs, ys, margin = 10) {
     sf::st_collection_extract("POLYGON")
 }
 
+# Water cells (mask value 2) joined edge-to-edge (4-connected) to water on the
+# grid's edge, i.e. to the open ocean. `mask` is row-major by y, `nx` cells per row.
+ocean_connected = function(mask, nx) {
+  water = terra::rast(matrix(ifelse(mask == 2, 1, NA), ncol = nx, byrow = TRUE))
+  patch = terra::values(terra::patches(water, directions = 4), mat = FALSE)
+  edge = matrix(patch, ncol = nx, byrow = TRUE)
+  !is.na(patch) & patch %in% c(edge[1, ], edge[nrow(edge), ], edge[, 1], edge[, nx])
+}
+# a channel from the west edge, a lake cut off by land, and one touching the sea only diagonally
+stopifnot(identical(which(ocean_connected(c(1, 1, 1, 1, 1,
+                                            2, 2, 1, 1, 2,
+                                            1, 2, 1, 2, 1,
+                                            1, 1, 3, 2, 1,
+                                            1, 1, 1, 1, 1), 5)),
+                    c(6L, 7L, 10L, 12L)))
+
 build_region = function(region, in_dir, view) {
 
   data_dir = file.path("data/app", region)
@@ -173,8 +189,9 @@ build_region = function(region, in_dir, view) {
 # Bed stress arrows for a Paltide2 region, from the lon/lat/u/v files in
 # `vec_dir` (bss_vectors_07.ascii, ...), in the same format as build_region()'s.
 # u and v are signed stress components in N/m2; their magnitude tracks the bss90
-# layer. Returns the years written, as not every region has every year.
-write_paltide2_arrows = function(vec_dir, layer_dir, xs, ys) {
+# layer. `stranded` lists, per year from 0, the cells to leave out.
+# Returns the years written, as not every region has every year.
+write_paltide2_arrows = function(vec_dir, layer_dir, xs, ys, stranded) {
   # every 4th 0.02 degree cell: about PALTIDE1's arrow density (every 2nd of ~0.04)
   arrow_stride = 4L
   files = list.files(vec_dir, pattern = "^bss_vectors_\\d{2}\\.ascii$")
@@ -184,7 +201,8 @@ write_paltide2_arrows = function(vec_dir, layer_dir, xs, ys) {
     ix = match(sprintf("%.4f", xyuv$x), sprintf("%.4f", xs)) - 1L
     iy = match(sprintf("%.4f", xyuv$y), sprintf("%.4f", ys)) - 1L
     stopifnot(!anyNA(ix), !anyNA(iy), !anyNA(xyuv$u), !anyNA(xyuv$v))
-    keep = ix %% arrow_stride == 0 & iy %% arrow_stride == 0 & sqrt(xyuv$u^2 + xyuv$v^2) > 0.1
+    keep = ix %% arrow_stride == 0 & iy %% arrow_stride == 0 & sqrt(xyuv$u^2 + xyuv$v^2) > 0.1 &
+      !(iy * length(xs) + ix + 1L) %in% stranded[[years[i] + 1]]
     # PALTIDE2's u, v are opposite in sign to PALTIDE1's (median 180 degrees
     # apart on shared cells at 0 ka), so negate them into PALTIDE1's convention
     values = rbind(ix[keep], iy[keep], round(-xyuv$u[keep] * 100), round(-xyuv$v[keep] * 100))
@@ -281,6 +299,9 @@ build_paltide2 = function(region, label, view, dir) {
     cell_of(read_var("ascii_water_depth", "h", year))
   }))))
 
+  # layers blanked on stranded water; RSL and ice thickness are kept (open question, #121)
+  blanked = c("bss90", "strat", "amp", "range", "depth")
+  stranded_cells = vector("list", 22)
   cube = vector("list", 22)
   checks = vector("list", 22)
   for (year in 0:21) {
@@ -288,11 +309,15 @@ build_paltide2 = function(region, label, view, dir) {
     mask = rep(NA_integer_, n_cells)
     mask[cell_of(xyz)] = as.integer(xyz$value)
     stopifnot(!anyNA(mask), mask %in% 1:3)
+    # water trapped between ice and land passes the model's wet test but isn't sea (#121)
+    stranded = mask == 2 & !ocean_connected(mask, length(xs))
+    stranded_cells[[year + 1]] = which(stranded)
     full = list()
     for (prefix in names(layers)) {
       xyz = read_var(layers[[prefix]]$folder, layers[[prefix]]$stem, year)
       v = rep(NA_real_, n_cells)
       v[cell_of(xyz)] = xyz$value
+      if (prefix %in% blanked) v[stranded] = NA
       full[[prefix]] = v[wet_cells]
       # ice thickness 0 means no ice
       shown = if (prefix == "icethk") ifelse(v > 0, v, NA) else v
@@ -336,7 +361,8 @@ build_paltide2 = function(region, label, view, dir) {
   rm(cube, tbl)
   gc()
 
-  arrow_years = write_paltide2_arrows(file.path(dir, "ascii_bssvectors"), layer_dir, xs, ys)
+  arrow_years = write_paltide2_arrows(file.path(dir, "ascii_bssvectors"), layer_dir, xs, ys,
+                                      stranded_cells)
 
   # Static bits -------------------------------------------------------------
 
@@ -364,6 +390,8 @@ build_paltide2 = function(region, label, view, dir) {
     for (prefix in names(cube_col)) {
       src = checks[[year + 1]][[prefix]]
       src$cell = cell_of(src)
+      gone = prefix %in% blanked & src$cell %in% stranded_cells[[year + 1]]
+      src$value[gone] = NA
       src = src[src$cell %in% wet_cells, ]
       for (i in seq_len(nrow(src))) {
         got = DBI::dbGetQuery(con,
@@ -371,7 +399,8 @@ build_paltide2 = function(region, label, view, dir) {
                               params = list(src$cell[i], year))
         stopifnot(nrow(got) == 1,
                   abs(got$x - src$x[i]) < 1e-6, abs(got$y - src$y[i]) < 1e-6,
-                  abs(got[[cube_col[[prefix]]]] - src$value[i]) <= 0.05 + 1e-4 * abs(src$value[i]))
+                  if (is.na(src$value[i])) is.na(got[[cube_col[[prefix]]]])
+                  else abs(got[[cube_col[[prefix]]]] - src$value[i]) <= 0.05 + 1e-4 * abs(src$value[i]))
       }
     }
   }
