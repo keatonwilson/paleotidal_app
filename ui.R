@@ -10,7 +10,7 @@ asset = function(file) {
 ui = bslib::page_fillable(
 
 # Setup -------------------------------------------------------------------
-    title = "Palaeotidal Data Visualisations",
+    title = "PALTIDE+: Palaeotidal Data Visualisations",
     theme = bslib::bs_theme(
       version = 5,
       bootswatch = "zephyr",
@@ -30,7 +30,7 @@ ui = bslib::page_fillable(
 # Header ------------------------------------------------------------------
     div(
       class = "app-header d-flex align-items-center justify-content-between",
-      div(class = "app-title", "Palaeotidal Data Visualisations"),
+      div(class = "app-title", "PALTIDE+: Palaeotidal Data Visualisations"),
       div(
         class = "d-flex align-items-center gap-3",
         # opens the About modal
