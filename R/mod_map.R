@@ -93,8 +93,9 @@ map_server <- function(id,
 
       # www/map_layers.js swaps these in together over the previous images, so
       # there is no blank frame and land, ice and arrows change at the same
-      # moment. The ice thickness layer is its own ice cover.
-      show_ice = inputs$yearBP %in% years$ice && prefix != "icethk"
+      # moment. The ice thickness layer is its own ice cover, and RSL shows
+      # no ice overlay.
+      show_ice = inputs$yearBP %in% years$ice && !prefix %in% c("icethk", "rsl")
       session$sendCustomMessage("swap-layers", list(
         # the graphs' year marker moves when this year shows
         year = as.numeric(inputs$yearBP),
