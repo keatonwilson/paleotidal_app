@@ -23,7 +23,9 @@ app only reads them.
   pair using `moduleServer`); `fct_*.R` are plain helpers.
 - `data/app/<region>/` — `static.rds` and, for regions with per-cell data,
   `cube.parquet` (one row per grid cell and year, one column per variable, sorted by
-  `cell`). `data/raw_shape/` — shapefiles. `data/raw/` — model transfers as delivered
+  `cell`); PALTIDE2 regions also have `outline.rds`, the client's smoothed shelf
+  edge drawn over the layers (built by `data_pre_processing/build_outline.R`).
+  `data/raw_shape/` — shapefiles. `data/raw/` — model transfers as delivered
   (x/y/value ascii; PALTIDE2 is `data/raw/Transfer2/{NWESS,Patagonia}`); gitignored.
 - `www/layers/<region>/` — one pre-rendered PNG per variable and year
   (`amp_00.png` … `ice_21.png`) and the bed stress arrows per year
