@@ -1,5 +1,5 @@
 ---
-title: Paleotidal
+title: "PALTIDE+"
 emoji: 🌊
 colorFrom: blue
 colorTo: green

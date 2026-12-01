@@ -127,7 +127,7 @@ about_tab_ui <- function(id) {
 # whenever the navbar "About" link is clicked.
 about_modal <- function(id = "about_tab_content") {
   shiny::modalDialog(
-    title = "Welcome to PALTIDE",
+    title = "Welcome to PALTIDE+",
     about_tab_ui(id),
     size = "l",
     easyClose = TRUE,
