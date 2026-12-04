@@ -225,6 +225,11 @@ write_paltide2_arrows = function(vec_dir, layer_dir, xs, ys, stranded) {
 # grid.
 build_paltide2 = function(region, label, view, dir) {
 
+  # fail before unlink() below wipes the existing build
+  need = file.path(dir, c("ascii_landicewater", "ascii_bss", "ascii_stratification", "ascii_m2amplitude",
+                          "ascii_springtidalrange", "ascii_water_depth", "ascii_rsl", "ascii_mask_ice", "ascii_bssvectors"))
+  stopifnot("missing input folders" = all(dir.exists(need)))
+
   data_dir = file.path("data/app", region)
   layer_dir = file.path("www/layers", region)
   unlink(c(data_dir, layer_dir), recursive = TRUE)
@@ -420,10 +425,18 @@ if (dir.exists("./data/processed_data")) {
 
 transfer2 = "./data/raw/Transfer2"
 
-build_paltide2("nw_europe_p2", "Northwest European Shelf",
-               view = list(lng = -4, lat = 56, zoom = 5.25),
-               dir = file.path(transfer2, "NWESS"))
+# Rscript data_pre_processing/build_backend.R [nw_europe_p2] [patagonia]; no args builds both
+todo = commandArgs(trailingOnly = TRUE)
+if (length(todo) == 0) todo = c("nw_europe_p2", "patagonia")
 
-build_paltide2("patagonia", "Patagonian Shelf",
-               view = list(lng = -62, lat = -46, zoom = 4.5),
-               dir = file.path(transfer2, "Patagonia"))
+if ("nw_europe_p2" %in% todo) {
+  build_paltide2("nw_europe_p2", "Northwest European Shelf",
+                 view = list(lng = -4, lat = 56, zoom = 5.25),
+                 dir = file.path(transfer2, "NWESS"))
+}
+
+if ("patagonia" %in% todo) {
+  build_paltide2("patagonia", "Patagonian Shelf",
+                 view = list(lng = -62, lat = -46, zoom = 4.5),
+                 dir = file.path(transfer2, "Patagonia"))
+}
