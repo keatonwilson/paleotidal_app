@@ -227,7 +227,7 @@ build_paltide2 = function(region, label, view, dir) {
 
   # fail before unlink() below wipes the existing build
   need = file.path(dir, c("ascii_landicewater", "ascii_bss", "ascii_stratification", "ascii_m2amplitude",
-                          "ascii_springtidalrange", "ascii_water_depth", "ascii_rsl", "ascii_mask_ice"))
+                          "ascii_springtidalrange", "ascii_water_depth", "ascii_rsl", "ascii_mask_ice", "ascii_bssvectors"))
   stopifnot("missing input folders" = all(dir.exists(need)))
 
   data_dir = file.path("data/app", region)
