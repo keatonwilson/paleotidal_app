@@ -111,12 +111,17 @@ var ArrowLayer = L.Layer.extend({
     var px = xs.map(function(x) { return map.latLngToContainerPoint([ys[0], x]).x; });
     var py = ys.map(function(y) { return map.latLngToContainerPoint([y, xs[0]]).y; });
 
-    // keep arrows about 12px apart whatever the zoom, by skipping grid cells.
-    // Cell width is averaged over the axis because positions are whole pixels.
-    var cell = (px[px.length - 1] - px[0]) / (px.length - 1);
+    // keep arrows about 12px apart whatever the zoom, by skipping grid cells,
+    // per axis since Mercator rows are taller than columns. Cell size is averaged
+    // over the axis because positions are whole pixels.
+    // shortcut: row height averaged over the region's latitudes, make it per row
+    // if spacing looks uneven at the north and south ends
+    var cellX = (px[px.length - 1] - px[0]) / (px.length - 1);
+    var cellY = Math.abs(py[py.length - 1] - py[0]) / (py.length - 1);
     var base = this._axes.stride;
-    var stride = Math.max(base, base * Math.round(12 / cell / base));
-    var maxLength = Math.min(stride * cell, 26) * 0.9;
+    var strideX = Math.max(base, base * Math.round(12 / cellX / base));
+    var strideY = Math.max(base, base * Math.round(12 / cellY / base));
+    var maxLength = Math.min(strideX * cellX, strideY * cellY, 26) * 0.9;
 
     ctx.scale(ratio, ratio);
     ctx.strokeStyle = "white";
@@ -126,7 +131,7 @@ var ArrowLayer = L.Layer.extend({
     ctx.beginPath();
     var d = this._arrows;
     for (i = 0; i < d.length; i += 4) {
-      if (d[i] % stride || d[i + 1] % stride) continue;
+      if (d[i] % strideX || d[i + 1] % strideY) continue;
       var x = px[d[i]], y = py[d[i + 1]];
       if (x < -30 || y < -30 || x > size.x + 30 || y > size.y + 30) continue;
       var u = d[i + 2] / 100, v = d[i + 3] / 100, magnitude = Math.sqrt(u * u + v * v);
@@ -134,11 +139,12 @@ var ArrowLayer = L.Layer.extend({
       // Drawn in screen pixels so the direction is true on the map. Arrows
       // point along (-u, -v), east and north, as the app always has. PALTIDE2
       // files are built in PALTIDE1's sign convention, so both draw alike. Length
-      // grows with magnitude up to 2 N/m2, then stays capped.
-      var length = maxLength * Math.min(1, Math.max(0.4, magnitude / 2));
+      // grows with magnitude up to 2 N/m2, then stays capped; weak stress gets a
+      // short arrow (floor 0.15) rather than a moderate-looking one.
+      var length = maxLength * Math.min(1, Math.max(0.15, magnitude / 2));
       var dx = -u / magnitude, dy = v / magnitude;
       var tipX = x + dx * length / 2, tipY = y + dy * length / 2;
-      var head = Math.max(3, length * 0.35);
+      var head = Math.max(2, length * 0.35);
       ctx.moveTo(x - dx * length / 2, y - dy * length / 2);
       ctx.lineTo(tipX, tipY);
       ctx.moveTo(tipX - head * (dx * 0.8 - dy * 0.6), tipY - head * (dy * 0.8 + dx * 0.6));
