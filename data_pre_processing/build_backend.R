@@ -190,9 +190,10 @@ build_region = function(region, in_dir, view) {
 # Bed stress arrows for a Paltide2 region, from the lon/lat/u/v files in
 # `vec_dir` (bss_vectors_07.ascii, ...), in the same format as build_region()'s.
 # u and v are signed stress components in N/m2; their magnitude tracks the bss90
-# layer. `stranded` lists, per year from 0, the cells to leave out.
+# layer. `bss_cells` lists, per year from 0, the cells with a bss90 value: the
+# vector files also cover some cells without one (no model output, stranded water).
 # Returns the years written, as not every region has every year.
-write_paltide2_arrows = function(vec_dir, layer_dir, xs, ys, stranded) {
+write_paltide2_arrows = function(vec_dir, layer_dir, xs, ys, bss_cells) {
   # every 4th 0.02 degree cell: about PALTIDE1's arrow density (every 2nd of ~0.04),
   # with any stress (nonzero once stored to 0.01 N/m2; no minimum, #134)
   arrow_stride = 4L
@@ -204,7 +205,7 @@ write_paltide2_arrows = function(vec_dir, layer_dir, xs, ys, stranded) {
     iy = match(sprintf("%.4f", xyuv$y), sprintf("%.4f", ys)) - 1L
     stopifnot(!anyNA(ix), !anyNA(iy), !anyNA(xyuv$u), !anyNA(xyuv$v))
     keep = ix %% arrow_stride == 0 & iy %% arrow_stride == 0 & (round(xyuv$u * 100) != 0 | round(xyuv$v * 100) != 0) &
-      !(iy * length(xs) + ix + 1L) %in% stranded[[years[i] + 1]]
+      (iy * length(xs) + ix + 1L) %in% bss_cells[[years[i] + 1]]
     # PALTIDE2's u, v are opposite in sign to PALTIDE1's (median 180 degrees
     # apart on shared cells at 0 ka), so negate them into PALTIDE1's convention
     values = rbind(ix[keep], iy[keep], round(-xyuv$u[keep] * 100), round(-xyuv$v[keep] * 100))
@@ -309,6 +310,7 @@ build_paltide2 = function(region, label, view, dir) {
   # layers blanked on stranded water; RSL and ice thickness are kept (open question, #121)
   blanked = c("bss90", "strat", "amp", "range", "depth")
   stranded_cells = vector("list", 22)
+  bss_cells = vector("list", 22) # where arrows may go
   cube = vector("list", 22)
   checks = vector("list", 22)
   for (year in 0:21) {
@@ -326,6 +328,7 @@ build_paltide2 = function(region, label, view, dir) {
       v = rep(NA_real_, n_cells)
       v[cell_of(xyz)] = xyz$value
       if (prefix %in% blanked) v[stranded] = NA
+      if (prefix == "bss90") bss_cells[[year + 1]] = which(!is.na(v))
       full[[prefix]] = v[wet_cells]
       # ice thickness 0 means no ice
       shown = if (prefix == "icethk") ifelse(v > 0, v, NA) else v
@@ -370,7 +373,7 @@ build_paltide2 = function(region, label, view, dir) {
   gc()
 
   arrow_years = write_paltide2_arrows(file.path(dir, "ascii_bssvectors"), layer_dir, xs, ys,
-                                      stranded_cells)
+                                      bss_cells)
 
   # Static bits -------------------------------------------------------------
 
