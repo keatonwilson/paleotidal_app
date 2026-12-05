@@ -433,6 +433,7 @@ transfer2 = "./data/raw/Transfer2"
 # Rscript data_pre_processing/build_backend.R [nw_europe_p2] [patagonia]; no args builds both
 todo = commandArgs(trailingOnly = TRUE)
 if (length(todo) == 0) todo = c("nw_europe_p2", "patagonia")
+stopifnot("unknown region" = all(todo %in% c("nw_europe_p2", "patagonia")))
 
 if ("nw_europe_p2" %in% todo) {
   build_paltide2("nw_europe_p2", "Northwest European Shelf",
