@@ -96,14 +96,15 @@ build_region = function(region, in_dir, view) {
 
   # Bed stress arrows -------------------------------------------------------
 
-  # Every 2nd grid cell in each direction with stress above 0.1; the browser
+  # Every 2nd grid cell in each direction with any stress (nonzero once stored
+  # to 0.01 N/m2; no minimum, #134); the browser
   # thins these further when zoomed out. Four little-endian int16 per arrow:
   # 0-based column, 0-based row, u * 100, v * 100.
   arrow_stride = 2L
   arrow_cells = cube |>
     dplyr::mutate(ix = (cell - 1L) %% length(xs), iy = (cell - 1L) %/% length(xs)) |>
     dplyr::filter(ix %% arrow_stride == 0, iy %% arrow_stride == 0,
-                  !is.na(BSS_u), !is.na(BSS_v), BSS_magnitude > 0.1)
+                  !is.na(BSS_u), !is.na(BSS_v), round(BSS_u * 100) != 0 | round(BSS_v * 100) != 0)
   for (yr in 0:21) {
     one_year = arrow_cells[arrow_cells$year == yr, ]
     values = rbind(one_year$ix, one_year$iy, round(one_year$BSS_u * 100), round(one_year$BSS_v * 100))
@@ -192,7 +193,8 @@ build_region = function(region, in_dir, view) {
 # layer. `stranded` lists, per year from 0, the cells to leave out.
 # Returns the years written, as not every region has every year.
 write_paltide2_arrows = function(vec_dir, layer_dir, xs, ys, stranded) {
-  # every 4th 0.02 degree cell: about PALTIDE1's arrow density (every 2nd of ~0.04)
+  # every 4th 0.02 degree cell: about PALTIDE1's arrow density (every 2nd of ~0.04),
+  # with any stress (nonzero once stored to 0.01 N/m2; no minimum, #134)
   arrow_stride = 4L
   files = list.files(vec_dir, pattern = "^bss_vectors_\\d{2}\\.ascii$")
   years = as.integer(sub("^bss_vectors_(\\d{2})\\.ascii$", "\\1", files))
@@ -201,7 +203,7 @@ write_paltide2_arrows = function(vec_dir, layer_dir, xs, ys, stranded) {
     ix = match(sprintf("%.4f", xyuv$x), sprintf("%.4f", xs)) - 1L
     iy = match(sprintf("%.4f", xyuv$y), sprintf("%.4f", ys)) - 1L
     stopifnot(!anyNA(ix), !anyNA(iy), !anyNA(xyuv$u), !anyNA(xyuv$v))
-    keep = ix %% arrow_stride == 0 & iy %% arrow_stride == 0 & sqrt(xyuv$u^2 + xyuv$v^2) > 0.1 &
+    keep = ix %% arrow_stride == 0 & iy %% arrow_stride == 0 & (round(xyuv$u * 100) != 0 | round(xyuv$v * 100) != 0) &
       !(iy * length(xs) + ix + 1L) %in% stranded[[years[i] + 1]]
     # PALTIDE2's u, v are opposite in sign to PALTIDE1's (median 180 degrees
     # apart on shared cells at 0 ka), so negate them into PALTIDE1's convention
