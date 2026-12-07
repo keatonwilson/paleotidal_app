@@ -6,13 +6,9 @@
 regions = list.files("data/app")
 
 # per region: map layer bounds and years, coastline, and the grid axes if it
-# has a cube; plus the smoothed shelf outline if it has one
-# (data_pre_processing/build_outline.R)
+# has a cube
 statics = lapply(setNames(regions, regions), function(region) {
-  static = readRDS(file.path("data/app", region, "static.rds"))
-  outline_path = file.path("data/app", region, "outline.rds")
-  if (file.exists(outline_path)) static$outline = readRDS(outline_path)
-  static
+  readRDS(file.path("data/app", region, "static.rds"))
 })
 
 # per-cell values for the timeseries and download, looked up on click
