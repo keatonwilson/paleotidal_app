@@ -41,7 +41,7 @@ about_tab_ui <- function(id) {
                 be interpreted with caution."
               ), 
               p(
-                "The “Maps” section section enables visualisation of two-dimensional colour 
+                "The “Maps” section enables visualisation of two-dimensional colour 
                 (raster) plots of palaeoenvironmental variables through time. Users can 
                 interrogate the maps by adjusting the time slider or run a time-sequence 
                 animation using the play button beneath it. A zoom function is available, 
