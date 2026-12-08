@@ -30,24 +30,25 @@ about_tab_ui <- function(id) {
                 reconstructions for the Northwest European Shelf Seas based on the latest 
                 glacial isostatic adjustment and palaeotidal modelling frameworks, together 
                 with new reconstructions for the Patagonian Shelf. Available datasets include 
-                relative sea level, ice-sheet extent and thickness, palaeobathymetry, palaeotidal
-                 amplitudes, bed shear stress, seasonal stratification, M₂ tidal elevation 
-                 amplitude and spring tidal range. Different glacial isostatic adjustment 
-                 and hydrodynamic modelling frameworks underpin the PALTIDE1 and PALTIDE+ 
-                  datasets; users should consult the relevant source publications below for
-                 full methodological details."
+                relative sea level, ice-sheet extent and thickness, palaeobathymetry, palaeotidal 
+                amplitudes, bed shear stress, seasonal stratification, M₂ tidal elevation 
+                amplitude and spring tidal range. Different glacial isostatic adjustment 
+                and hydrodynamic modelling frameworks underpin the PALTIDE1 and PALTIDE+ 
+                datasets; users should consult the relevant source publications below for 
+                full methodological details. The reconstructions do not account for landscape 
+                evolution through sediment erosion and deposition, and therefore the timing 
+                and extent of inundation, particularly in shallow coastal environments, should 
+                be interpreted with caution."
               ), 
               p(
-                "On the “Explore Data Visualisations” tab, the “Maps” section 
-                enables visualisation of two-dimensional colour (raster) plots 
-                of palaeoenvironmental variables through time. Point-location 
-                data can be downloaded by moving the cursor and clicking on a 
-                chosen location; these downloads are specific to the variable being 
-                viewed. Users can interrogate the maps by adjusting the time slider 
-                or run a time-sequence animation using the play button beneath it. 
-                A zoom function is available, and maps can be moved using click-and-drag 
-                functionality with the cursor. Further description of functionality is 
-                available in XXX."
+                "The “Maps” section enables visualisation of two-dimensional colour 
+                (raster) plots of palaeoenvironmental variables through time. Users can 
+                interrogate the maps by adjusting the time slider or run a time-sequence 
+                animation using the play button beneath it. A zoom function is available, 
+                and maps can be moved using click-and-drag functionality with the cursor. 
+                Point-location data can be viewed and downloaded by moving the cursor and 
+                clicking on a chosen location; these downloads are specific to the variable 
+                being viewed. Further description of functionality is available in XXX."
               )
             )
     ),
@@ -116,7 +117,7 @@ about_tab_ui <- function(id) {
           ", ",
           htmltools::a("Sophie Ward", href = "mailto:sophie.ward@bangor.ac.uk", .noWS = "outside")
         ),
-        htmltools::h6("App developed by: Keaton Wilson, Jessica Guo")
+        htmltools::h6("App developed by: Keaton Wilson, Jessica Guo, Michael Colabello")
       )
     )
   )
