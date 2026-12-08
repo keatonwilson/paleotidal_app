@@ -405,16 +405,16 @@
 /* the coastline stays black: it sits mostly on the light ice and land of the
    layers, so the map background is a mid grey rather than near-black */
 .leaflet-container {
-  --map-bg: #ddd; /* Leaflet's own default */
-  --map-line: #d3d3d3;
   /* diagonal hatching marks cells with no model output (they are transparent
-     in the layer PNGs); the legend swatch uses the same value */
-  --map-hatch: repeating-linear-gradient(45deg, var(--map-bg) 0 4px, var(--map-line) 4px 5px);
+     in the layer PNGs); the legend swatch uses the same value. An SVG tile
+     with an integer pixel size keeps every line at the same sub-pixel phase
+     (a CSS gradient gave an uneven bold/fine beat). Colours are baked in
+     (%23 = #), so the dark theme repeats the tile below. */
+  --map-hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect width='8' height='8' fill='%23ddd'/%3E%3Cpath d='M0 8L8 0M-1 1L1 -1M7 9L9 7' stroke='%23c4c4c4' stroke-width='1.5'/%3E%3C/svg%3E");
   background: var(--map-hatch);
 }
 [data-bs-theme="dark"] .leaflet-container {
-  --map-bg: #495057;
-  --map-line: #505860;
+  --map-hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect width='8' height='8' fill='%23495057'/%3E%3Cpath d='M0 8L8 0M-1 1L1 -1M7 9L9 7' stroke='%23596169' stroke-width='1.5'/%3E%3C/svg%3E");
 }
 [data-bs-theme="dark"] .leaflet-control.legend,
 [data-bs-theme="dark"] .leaflet-control-attribution {
