@@ -112,27 +112,29 @@ var ArrowLayer = L.Layer.extend({
     var py = ys.map(function(y) { return map.latLngToContainerPoint([y, xs[0]]).y; });
 
     // Keep arrows about 12px apart on screen in both directions, at any zoom and
-    // latitude, by skipping grid cells. Rows: walk north keeping the first row
-    // (of those in the file) that is about 12px past the last one kept, so
-    // Mercator's taller rows toward the poles are thinned less. Columns: thinned
-    // per row to match that row's spacing. Spacing is measured in unrounded
-    // projected pixels, as container points are whole pixels. Each row's column
-    // stride follows the gap actually left below it, not the 12px target.
-    // Exact for PALTIDE1, whose rows are square on screen.
-    // shortcut: on PALTIDE2's 0.02 degree grid, row and column strides are whole
-    // multiples of the file's, so their gaps can't always match: typically within
-    // 1.2x, up to ~1.45x where a row is about 1.4 columns tall (~46 degrees),
-    // worst fully zoomed in. Resample the arrows per zoom level if that shows.
-    var base = this._axes.stride, n = ys.length, zoom = map.getZoom(), target = 12;
+    // latitude, by skipping grid cells. The file holds every `stride`th column
+    // and the rows in `rows` (PALTIDE2: closer together toward the poles, so
+    // stored cells are about square on screen), or every `stride`th row
+    // (PALTIDE1, whose grid is already square). Rows: walk north keeping the
+    // first stored row about 12px past the last one kept, or the narrowest column
+    // spacing if wider, so fully zoomed in rows match columns. Columns: thinned
+    // per row to match the gap actually left below it. Spacing is measured in
+    // unrounded projected pixels, as container points are whole pixels.
+    // shortcut: strides are whole numbers of grid cells, so on PALTIDE2 rows and
+    // columns can differ by up to ~1.25x (typically ~1.1x); resample the arrows
+    // per zoom level if that shows
+    var base = this._axes.stride, n = ys.length, zoom = map.getZoom();
     var project = function(lat, lng) { return map.project([lat, lng], zoom); };
     var cellX = (project(ys[0], xs[xs.length - 1]).x - project(ys[0], xs[0]).x) / (xs.length - 1);
+    var target = Math.max(12, base * cellX);
     var yp = ys.map(function(y) { return project(y, xs[0]).y; });
+    var rows = this._axes.rows || ys.map(function(y, j) { return j; }).filter(function(j) { return j % base === 0; });
     var rowStride = new Int32Array(n);   // column stride for each kept row, 0 = row skipped
     var rowLength = new Float64Array(n); // longest arrow in that row
     var last = -1;
-    for (var r = 0; r < n; r += base) {
-      var a = r + base < n ? r : Math.max(0, r - base);
-      var step = Math.abs(yp[Math.min(a + base, n - 1)] - yp[a]); // px between rows in the file here
+    for (var j = 0; j < rows.length; j++) {
+      var r = rows[j], near = rows[j + 1 < rows.length ? j + 1 : Math.max(0, j - 1)];
+      var step = Math.abs(yp[near] - yp[r]); // px to the next stored row
       var spacing = last >= 0 ? Math.abs(yp[r] - yp[last]) : Math.max(target, step);
       if (spacing < target - step / 2) continue;
       last = r;

@@ -194,9 +194,18 @@ build_region = function(region, in_dir, view) {
 # vector files also cover some cells without one (no model output, stranded water).
 # Returns the years written, as not every region has every year.
 write_paltide2_arrows = function(vec_dir, layer_dir, xs, ys, bss_cells) {
-  # every 4th 0.02 degree cell: about PALTIDE1's arrow density (every 2nd of ~0.04),
-  # with any stress (nonzero once stored to 0.01 N/m2; no minimum, #134)
+  # every 4th 0.02 degree column: about PALTIDE1's arrow density (every 2nd of
+  # ~0.04), with any stress (nonzero once stored to 0.01 N/m2; no minimum, #134).
+  # Rows 4 * cos(latitude) apart, so stored cells are about square on screen as
+  # PALTIDE1's are; with every 4th row, rows toward the poles were up to twice as
+  # far apart as columns, which the browser can't undo when zoomed in (#136).
   arrow_stride = 4L
+  arrow_rows = integer(0)
+  row = 0L
+  while (row < length(ys)) {
+    arrow_rows = c(arrow_rows, row)
+    row = row + max(1L, as.integer(round(arrow_stride * cos(ys[row + 1] * pi / 180))))
+  }
   files = list.files(vec_dir, pattern = "^bss_vectors_\\d{2}\\.ascii$")
   years = as.integer(sub("^bss_vectors_(\\d{2})\\.ascii$", "\\1", files))
   for (i in seq_along(files)) {
@@ -204,7 +213,7 @@ write_paltide2_arrows = function(vec_dir, layer_dir, xs, ys, bss_cells) {
     ix = match(sprintf("%.4f", xyuv$x), sprintf("%.4f", xs)) - 1L
     iy = match(sprintf("%.4f", xyuv$y), sprintf("%.4f", ys)) - 1L
     stopifnot(!anyNA(ix), !anyNA(iy), !anyNA(xyuv$u), !anyNA(xyuv$v))
-    keep = ix %% arrow_stride == 0 & iy %% arrow_stride == 0 & (round(xyuv$u * 100) != 0 | round(xyuv$v * 100) != 0) &
+    keep = ix %% arrow_stride == 0 & iy %in% arrow_rows & (round(xyuv$u * 100) != 0 | round(xyuv$v * 100) != 0) &
       (iy * length(xs) + ix + 1L) %in% bss_cells[[years[i] + 1]]
     # PALTIDE2's u, v are opposite in sign to PALTIDE1's (median 180 degrees
     # apart on shared cells at 0 ka), so negate them into PALTIDE1's convention
@@ -214,7 +223,8 @@ write_paltide2_arrows = function(vec_dir, layer_dir, xs, ys, bss_cells) {
     writeBin(as.integer(values), path, size = 2, endian = "little")
     stopifnot(file.size(path) == sum(keep) * 8)
   }
-  jsonlite::write_json(list(xs = xs, ys = ys, stride = arrow_stride),
+  # `rows`: the 0-based rows written; without it (PALTIDE1) every `stride`th row
+  jsonlite::write_json(list(xs = xs, ys = ys, stride = arrow_stride, rows = arrow_rows),
                        file.path(layer_dir, "arrow_axes.json"),
                        auto_unbox = TRUE, digits = NA)
   sort(years)
