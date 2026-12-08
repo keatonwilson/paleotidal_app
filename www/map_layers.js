@@ -111,17 +111,34 @@ var ArrowLayer = L.Layer.extend({
     var px = xs.map(function(x) { return map.latLngToContainerPoint([ys[0], x]).x; });
     var py = ys.map(function(y) { return map.latLngToContainerPoint([y, xs[0]]).y; });
 
-    // keep arrows about 12px apart whatever the zoom, by skipping grid cells,
-    // per axis since Mercator rows are taller than columns. Cell size is averaged
-    // over the axis because positions are whole pixels.
-    // shortcut: row height averaged over the region's latitudes, make it per row
-    // if spacing looks uneven at the north and south ends
-    var cellX = (px[px.length - 1] - px[0]) / (px.length - 1);
-    var cellY = Math.abs(py[py.length - 1] - py[0]) / (py.length - 1);
-    var base = this._axes.stride;
-    var strideX = Math.max(base, base * Math.round(12 / cellX / base));
-    var strideY = Math.max(base, base * Math.round(12 / cellY / base));
-    var maxLength = Math.min(strideX * cellX, strideY * cellY, 26) * 0.9;
+    // Keep arrows about 12px apart on screen in both directions, at any zoom and
+    // latitude, by skipping grid cells. Rows: walk north keeping the first row
+    // (of those in the file) that is about 12px past the last one kept, so
+    // Mercator's taller rows toward the poles are thinned less. Columns: thinned
+    // per row to match that row's spacing. Spacing is measured in unrounded
+    // projected pixels, as container points are whole pixels. Each row's column
+    // stride follows the gap actually left below it, not the 12px target.
+    // Exact for PALTIDE1, whose rows are square on screen.
+    // shortcut: on PALTIDE2's 0.02 degree grid, row and column strides are whole
+    // multiples of the file's, so their gaps can't always match: typically within
+    // 1.2x, up to ~1.45x where a row is about 1.4 columns tall (~46 degrees),
+    // worst fully zoomed in. Resample the arrows per zoom level if that shows.
+    var base = this._axes.stride, n = ys.length, zoom = map.getZoom(), target = 12;
+    var project = function(lat, lng) { return map.project([lat, lng], zoom); };
+    var cellX = (project(ys[0], xs[xs.length - 1]).x - project(ys[0], xs[0]).x) / (xs.length - 1);
+    var yp = ys.map(function(y) { return project(y, xs[0]).y; });
+    var rowStride = new Int32Array(n);   // column stride for each kept row, 0 = row skipped
+    var rowLength = new Float64Array(n); // longest arrow in that row
+    var last = -1;
+    for (var r = 0; r < n; r += base) {
+      var a = r + base < n ? r : Math.max(0, r - base);
+      var step = Math.abs(yp[Math.min(a + base, n - 1)] - yp[a]); // px between rows in the file here
+      var spacing = last >= 0 ? Math.abs(yp[r] - yp[last]) : Math.max(target, step);
+      if (spacing < target - step / 2) continue;
+      last = r;
+      rowStride[r] = base * Math.max(1, Math.round(spacing / (base * cellX)));
+      rowLength[r] = Math.min(rowStride[r] * cellX, spacing, 26) * 0.9;
+    }
 
     ctx.scale(ratio, ratio);
     ctx.strokeStyle = "white";
@@ -131,7 +148,8 @@ var ArrowLayer = L.Layer.extend({
     ctx.beginPath();
     var d = this._arrows;
     for (i = 0; i < d.length; i += 4) {
-      if (d[i] % strideX || d[i + 1] % strideY) continue;
+      var stride = rowStride[d[i + 1]];
+      if (!stride || d[i] % stride) continue;
       var x = px[d[i]], y = py[d[i + 1]];
       if (x < -30 || y < -30 || x > size.x + 30 || y > size.y + 30) continue;
       var u = d[i + 2] / 100, v = d[i + 3] / 100, magnitude = Math.sqrt(u * u + v * v);
@@ -141,7 +159,7 @@ var ArrowLayer = L.Layer.extend({
       // files are built in PALTIDE1's sign convention, so both draw alike. Length
       // grows with magnitude up to 2 N/m2, then stays capped; weak stress gets a
       // short arrow (floor 0.15) rather than a moderate-looking one.
-      var length = maxLength * Math.min(1, Math.max(0.15, magnitude / 2));
+      var length = rowLength[d[i + 1]] * Math.min(1, Math.max(0.15, magnitude / 2));
       var dx = -u / magnitude, dy = v / magnitude;
       var tipX = x + dx * length / 2, tipY = y + dy * length / 2;
       var head = Math.max(2, length * 0.35);
