@@ -74,7 +74,8 @@ function(input, output, session) {
                            opacity = 1,
                            color = "black",
                            fillOpacity = 0,
-                           options = leaflet::pathOptions(clickable = FALSE)) |>
+                           # clipping can leave a stroked line along the view edge
+                           options = leaflet::pathOptions(clickable = FALSE, noClip = TRUE)) |>
       leaflet::removeMarker(layerId = "click_mark") |>
       leaflet::removeShape(layerId = "click_cell")
   })
