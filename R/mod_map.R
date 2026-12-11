@@ -86,9 +86,12 @@ map_server <- function(id,
       # catch up; wait for a combination that has a layer
       req(inputs$yearBP %in% years[[prefix]])
 
-      # bed stress arrows are drawn by www/map_layers.js from a file per year
+      # bed stress arrows are drawn by www/map_layers.js from a file per year.
+      # The build's time is in the URLs so a browser never pairs a cached
+      # arrow_axes.json with rebuilt arrows, which would draw the wrong rows.
+      arrow_version = as.integer(file.mtime(sprintf("www/layers/%s/arrow_axes.json", region)))
       arrow_url = function(year) {
-        sprintf("layers/%s/arrows_%02d.bin", region, as.integer(year))
+        sprintf("layers/%s/arrows_%02d.bin?v=%d", region, as.integer(year), arrow_version)
       }
 
       # www/map_layers.js swaps these in together over the previous images, so
@@ -106,7 +109,7 @@ map_server <- function(id,
         # no arrows clears them
         arrows = if (prefix %in% c("bss", "bss90") && inputs$yearBP %in% years$arrows) {
           list(url = arrow_url(inputs$yearBP),
-               axes = sprintf("layers/%s/arrow_axes.json", region),
+               axes = sprintf("layers/%s/arrow_axes.json?v=%d", region, arrow_version),
                # a list, so that one year is still sent as an array
                preload = as.list(arrow_url(years$arrows)))
         }

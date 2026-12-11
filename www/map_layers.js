@@ -113,32 +113,47 @@ var ArrowLayer = L.Layer.extend({
 
     // Keep arrows about 12px apart on screen in both directions, at any zoom and
     // latitude, by skipping grid cells. The file holds every `stride`th column
-    // and the rows in `rows` (PALTIDE2: closer together toward the poles, so
-    // stored cells are about square on screen), or every `stride`th row
-    // (PALTIDE1, whose grid is already square). Rows: walk north keeping the
-    // first stored row about 12px past the last one kept, or the narrowest column
-    // spacing if wider, so fully zoomed in rows match columns. Columns: thinned
-    // per row to match the gap actually left below it. Spacing is measured in
-    // unrounded projected pixels, as container points are whole pixels.
-    // shortcut: strides are whole numbers of grid cells, so on PALTIDE2 rows and
-    // columns can differ by up to ~1.25x (typically ~1.1x); resample the arrows
-    // per zoom level if that shows
-    var base = this._axes.stride, n = ys.length, zoom = map.getZoom();
+    // and every `row_stride`th row (PALTIDE2: every row, as its rows are shorter
+    // on screen than its columns are wide), or every `stride`th row (PALTIDE1,
+    // whose grid is already square). Columns: the whole number of stored columns
+    // closest to 12px, the same in every row, so they are even across the view.
+    // Rows, measured in unrounded projected pixels (container points are whole
+    // pixels):
+    // - stored rows much closer than that (zoomed out): walk north keeping the
+    //   first stored row about one column spacing past the last one kept, which
+    //   follows the rows' change in height across a tall view;
+    // - otherwise: every Nth stored row, N from the row height at the centre of
+    //   the view, so rows are evenly spaced. Walking there made bands where the
+    //   rounding changed (#136).
+    // shortcut: spacing snaps to whole stored cells, so it steps with zoom and
+    // rows can be ~0.8-1.2x the columns; resample the arrows per zoom if that shows
+    var base = this._axes.stride, rowStep = this._axes.row_stride || base, n = ys.length, zoom = map.getZoom();
     var project = function(lat, lng) { return map.project([lat, lng], zoom); };
     var cellX = (project(ys[0], xs[xs.length - 1]).x - project(ys[0], xs[0]).x) / (xs.length - 1);
-    var target = Math.max(12, base * cellX);
+    var colStride = base * Math.max(1, Math.round(12 / (base * cellX)));
+    var target = colStride * cellX;
     var yp = ys.map(function(y) { return project(y, xs[0]).y; });
-    var rows = this._axes.rows || ys.map(function(y, j) { return j; }).filter(function(j) { return j % base === 0; });
+    var rows = ys.map(function(y, j) { return j; }).filter(function(j) { return j % rowStep === 0; });
+    var centre = map.getCenter().lat, c = 1; // ys ascend
+    while (c < rows.length - 1 && ys[rows[c]] < centre) c++;
+    var rowPx = Math.abs(yp[rows[c]] - yp[rows[c - 1]]);
+    var every = rowPx > target / 5 ? Math.max(1, Math.round(target / rowPx)) : 0;
     var rowStride = new Int32Array(n);   // column stride for each kept row, 0 = row skipped
     var rowLength = new Float64Array(n); // longest arrow in that row
     var last = -1;
     for (var j = 0; j < rows.length; j++) {
-      var r = rows[j], near = rows[j + 1 < rows.length ? j + 1 : Math.max(0, j - 1)];
-      var step = Math.abs(yp[near] - yp[r]); // px to the next stored row
-      var spacing = last >= 0 ? Math.abs(yp[r] - yp[last]) : Math.max(target, step);
-      if (spacing < target - step / 2) continue;
+      var r = rows[j], spacing;
+      if (every) {
+        if (j % every) continue;
+        spacing = every * rowPx;
+      } else {
+        var near = rows[j + 1 < rows.length ? j + 1 : Math.max(0, j - 1)];
+        var step = Math.abs(yp[near] - yp[r]); // px to the next stored row
+        spacing = last >= 0 ? Math.abs(yp[r] - yp[last]) : Math.max(target, step);
+        if (spacing < target - step / 2) continue;
+      }
       last = r;
-      rowStride[r] = base * Math.max(1, Math.round(spacing / (base * cellX)));
+      rowStride[r] = colStride;
       rowLength[r] = Math.min(rowStride[r] * cellX, spacing, 26) * 0.9;
     }
 

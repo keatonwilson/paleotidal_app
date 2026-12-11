@@ -119,8 +119,8 @@ git clone https://github.com/keatonwilson/paleotidal_app.git
    - `raw_shape/` contains the source shapefiles
 
 `www/layers/<region>/` contains one pre-rendered map image per variable and time step, and the bed stress arrows for each time step (`arrows_*.bin`)
-   - Arrows are written for cells with any stress, with no minimum. PALTIDE1 uses every 2nd grid cell in each direction. PALTIDE2 uses every 4th column and rows about 4 × cos(latitude) apart (listed as `rows` in `arrow_axes.json`), so cells are about square on screen; its arrows only go on cells that have a bss90 value.
-   - `www/map_layers.js` thins them further by zoom, to about 12 px apart on screen in both directions. Weak stress draws as a short arrow or dot.
+   - Arrows are written for cells with any stress, with no minimum. PALTIDE1 uses every 2nd grid cell in each direction. PALTIDE2 uses every 4th column and every row (`row_stride` in `arrow_axes.json`), so the browser can choose rows that match the columns at any latitude; its arrows only go on cells that have a bss90 value.
+   - `www/map_layers.js` thins them further by zoom, to about 12 px apart on screen in both directions and evenly spaced within the view. Weak stress draws as a short arrow or dot.
 
 `R/`
    - `mod_about_tab.R`
