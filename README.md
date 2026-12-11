@@ -61,7 +61,7 @@ because the first download had only years 00-17 for Patagonia.
   are missing, and lets `build_backend.R` take region names as arguments.
 - **Patagonia vector gaps** (#113, PR #118, merged). The vector files leave out 1.5% (0 ka)
   to 6% (21 ka) of the shelf cells that have bss90 values. About 80% of those cells
-  are above the 0.1 arrow threshold, and some reach 20-25 N/m². Question for Sophie:
+  have bss90 above 0.1 N/m², and some reach 20-25 N/m². Question for Sophie:
   are these left out on purpose?
 
 ### Merged, not yet viewed in a browser
@@ -118,7 +118,9 @@ git clone https://github.com/keatonwilson/paleotidal_app.git
      - `static.rds` holds the grid axes and coastline
    - `raw_shape/` contains the source shapefiles
 
-`www/layers/<region>/` contains one pre-rendered map image per variable and time step, and the bed stress arrows for each time step
+`www/layers/<region>/` contains one pre-rendered map image per variable and time step, and the bed stress arrows for each time step (`arrows_*.bin`)
+   - Arrows are written for cells with any stress, with no minimum. PALTIDE1 uses every 2nd grid cell in each direction. PALTIDE2 uses every 4th column and every row (`row_stride` in `arrow_axes.json`), so the browser can choose rows that match the columns at any latitude; its arrows only go on cells that have a bss90 value.
+   - `www/map_layers.js` thins them further by zoom, to about 12 px apart on screen in both directions and evenly spaced within the view. Weak stress draws as a short arrow or dot.
 
 `R/`
    - `mod_about_tab.R`

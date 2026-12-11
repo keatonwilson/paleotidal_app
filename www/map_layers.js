@@ -111,12 +111,51 @@ var ArrowLayer = L.Layer.extend({
     var px = xs.map(function(x) { return map.latLngToContainerPoint([ys[0], x]).x; });
     var py = ys.map(function(y) { return map.latLngToContainerPoint([y, xs[0]]).y; });
 
-    // keep arrows about 12px apart whatever the zoom, by skipping grid cells.
-    // Cell width is averaged over the axis because positions are whole pixels.
-    var cell = (px[px.length - 1] - px[0]) / (px.length - 1);
-    var base = this._axes.stride;
-    var stride = Math.max(base, base * Math.round(12 / cell / base));
-    var maxLength = Math.min(stride * cell, 26) * 0.9;
+    // Keep arrows about 12px apart on screen in both directions, at any zoom and
+    // latitude, by skipping grid cells. The file holds every `stride`th column
+    // and every `row_stride`th row (PALTIDE2: every row, as its rows are shorter
+    // on screen than its columns are wide), or every `stride`th row (PALTIDE1,
+    // whose grid is already square). Columns: the whole number of stored columns
+    // closest to 12px, the same in every row, so they are even across the view.
+    // Rows, measured in unrounded projected pixels (container points are whole
+    // pixels):
+    // - stored rows much closer than that (zoomed out): walk north keeping the
+    //   first stored row about one column spacing past the last one kept, which
+    //   follows the rows' change in height across a tall view;
+    // - otherwise: every Nth stored row, N from the row height at the centre of
+    //   the view, so rows are evenly spaced. Walking there made bands where the
+    //   rounding changed (#136).
+    // shortcut: spacing snaps to whole stored cells, so it steps with zoom and
+    // rows can be ~0.8-1.2x the columns; resample the arrows per zoom if that shows
+    var base = this._axes.stride, rowStep = this._axes.row_stride || base, n = ys.length, zoom = map.getZoom();
+    var project = function(lat, lng) { return map.project([lat, lng], zoom); };
+    var cellX = (project(ys[0], xs[xs.length - 1]).x - project(ys[0], xs[0]).x) / (xs.length - 1);
+    var colStride = base * Math.max(1, Math.round(12 / (base * cellX)));
+    var target = colStride * cellX;
+    var yp = ys.map(function(y) { return project(y, xs[0]).y; });
+    var rows = ys.map(function(y, j) { return j; }).filter(function(j) { return j % rowStep === 0; });
+    var centre = map.getCenter().lat, c = 1; // ys ascend
+    while (c < rows.length - 1 && ys[rows[c]] < centre) c++;
+    var rowPx = Math.abs(yp[rows[c]] - yp[rows[c - 1]]);
+    var every = rowPx > target / 5 ? Math.max(1, Math.round(target / rowPx)) : 0;
+    var rowStride = new Int32Array(n);   // column stride for each kept row, 0 = row skipped
+    var rowLength = new Float64Array(n); // longest arrow in that row
+    var last = -1;
+    for (var j = 0; j < rows.length; j++) {
+      var r = rows[j], spacing;
+      if (every) {
+        if (j % every) continue;
+        spacing = every * rowPx;
+      } else {
+        var near = rows[j + 1 < rows.length ? j + 1 : Math.max(0, j - 1)];
+        var step = Math.abs(yp[near] - yp[r]); // px to the next stored row
+        spacing = last >= 0 ? Math.abs(yp[r] - yp[last]) : Math.max(target, step);
+        if (spacing < target - step / 2) continue;
+      }
+      last = r;
+      rowStride[r] = colStride;
+      rowLength[r] = Math.min(rowStride[r] * cellX, spacing, 26) * 0.9;
+    }
 
     ctx.scale(ratio, ratio);
     ctx.strokeStyle = "white";
@@ -126,7 +165,8 @@ var ArrowLayer = L.Layer.extend({
     ctx.beginPath();
     var d = this._arrows;
     for (i = 0; i < d.length; i += 4) {
-      if (d[i] % stride || d[i + 1] % stride) continue;
+      var stride = rowStride[d[i + 1]];
+      if (!stride || d[i] % stride) continue;
       var x = px[d[i]], y = py[d[i + 1]];
       if (x < -30 || y < -30 || x > size.x + 30 || y > size.y + 30) continue;
       var u = d[i + 2] / 100, v = d[i + 3] / 100, magnitude = Math.sqrt(u * u + v * v);
@@ -134,11 +174,12 @@ var ArrowLayer = L.Layer.extend({
       // Drawn in screen pixels so the direction is true on the map. Arrows
       // point along (-u, -v), east and north, as the app always has. PALTIDE2
       // files are built in PALTIDE1's sign convention, so both draw alike. Length
-      // grows with magnitude up to 2 N/m2, then stays capped.
-      var length = maxLength * Math.min(1, Math.max(0.4, magnitude / 2));
+      // grows with magnitude up to 2 N/m2, then stays capped; weak stress gets a
+      // short arrow (floor 0.15) rather than a moderate-looking one.
+      var length = rowLength[d[i + 1]] * Math.min(1, Math.max(0.15, magnitude / 2));
       var dx = -u / magnitude, dy = v / magnitude;
       var tipX = x + dx * length / 2, tipY = y + dy * length / 2;
-      var head = Math.max(3, length * 0.35);
+      var head = Math.max(2, length * 0.35);
       ctx.moveTo(x - dx * length / 2, y - dy * length / 2);
       ctx.lineTo(tipX, tipY);
       ctx.moveTo(tipX - head * (dx * 0.8 - dy * 0.6), tipY - head * (dy * 0.8 + dx * 0.6));
