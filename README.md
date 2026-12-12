@@ -89,9 +89,8 @@ stops before deleting anything if an input folder is missing. PALTIDE1
 (`nw_europe`) can't be rebuilt this way, because its inputs are only in git
 history.
 
-Layer file names don't change between builds, so a browser may keep showing
-the old images. Clear its cache before checking a rebuild
-([#141](https://github.com/keatonwilson/paleotidal_app/issues/141)).
+Map layer URLs carry the file's modification time, so browsers pick up rebuilt
+layers without a cache clear.
 
 ### Help & Authors
 

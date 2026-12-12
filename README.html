@@ -413,15 +413,14 @@ after it has been idle takes about a minute to wake up.</p>
 <ul>
 <li><strong>Patagonia vector gaps</strong> (#113, PR #118, merged). The
 vector files leave out 1.5% (0 ka) to 6% (21 ka) of the shelf cells that
-have bss90 values. About 80% of those cells are above the 0.1 arrow
-threshold, and some reach 20-25 N/m². Question for Sophie: are these
-left out on purpose?</li>
+have bss90 values. About 80% of those cells have bss90 above 0.1 N/m²,
+and some reach 20-25 N/m². Question for Sophie: are these left out on
+purpose?</li>
 <li><strong>#118 (#113), PALTIDE2 bed stress arrows.</strong> The vector
 signs were kept. PALTIDE2’s u, v point opposite to PALTIDE1’s on shared
-cells (median 180°), so the build negates them. The NWESS 10 ka arrows
-come from the bad slice. If <code>ascii_bssvectors/</code> is missing,
-<code>build_paltide2()</code> writes no arrows and doesn’t fail, so
-check that it’s present before any rebuild.</li>
+cells (median 180°), so the build negates them.
+<code>build_paltide2()</code> stops if <code>ascii_bssvectors/</code> is
+missing.</li>
 </ul>
 </div>
 <div id="getting-started" class="section level2">
@@ -447,7 +446,18 @@ Shiny app</li>
 <ul>
 <li><code>layers/&lt;region&gt;/</code> contains one pre-rendered map
 image per variable and time step, and the bed stress arrows for each
-time step</li>
+time step (<code>arrows_*.bin</code>)
+<ul>
+<li>Arrows are written for cells with any stress, with no minimum.
+PALTIDE1 uses every 2nd grid cell in each direction. PALTIDE2 uses every
+4th column and every row (<code>row_stride</code> in
+<code>arrow_axes.json</code>), so the browser can choose rows that match
+the columns at any latitude; its arrows only go on cells that have a
+bss90 value.</li>
+<li><code>www/map_layers.js</code> thins them further by zoom, to about
+12 px apart on screen in both directions and evenly spaced within the
+view. Weak stress draws as a short arrow or dot.</li>
+</ul></li>
 </ul></li>
 <li><code>data/app/&lt;region&gt;/</code>: with
 <code>www/layers/</code>, everything the app reads at runtime. The
@@ -480,8 +490,8 @@ Rscript data_pre_processing/build_backend.R patagonia    # or just one</code></p
 <code>www/layers/</code> folders, and stops before deleting anything if
 an input folder is missing. PALTIDE1 (<code>nw_europe</code>) can’t be
 rebuilt this way, because its inputs are only in git history.</p>
-<p>Layer file names don’t change between builds, so a browser may keep
-showing the old images. Clear its cache before checking a rebuild (<a href="https://github.com/keatonwilson/paleotidal_app/issues/141">#141</a>).</p>
+<p>Map layer URLs carry the file’s modification time, so browsers pick
+up rebuilt layers without a cache clear.</p>
 </div>
 <div id="help-authors" class="section level3">
 <h3>Help &amp; Authors</h3>

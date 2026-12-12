@@ -60,8 +60,14 @@ map_server <- function(id,
                        map_proxy) {
   moduleServer(id, function(input, output, session) {
 
+    # file under www/ plus its mtime, so a rebuilt file is a new URL and a
+    # browser can't reuse the old copy (the static server sends no Cache-Control)
+    versioned = function(path) {
+      sprintf("%s?v=%d", path, as.integer(file.mtime(file.path("www", path))))
+    }
+
     layer_url = function(prefix, year) {
-      sprintf("layers/%s/%s_%02d.png", data$region, prefix, as.integer(year))
+      versioned(sprintf("layers/%s/%s_%02d.png", data$region, prefix, as.integer(year)))
     }
 
     # a pre-rendered file to show, stacked by z_index
