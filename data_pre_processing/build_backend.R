@@ -96,14 +96,15 @@ build_region = function(region, in_dir, view) {
 
   # Bed stress arrows -------------------------------------------------------
 
-  # Every 2nd grid cell in each direction with stress above 0.1; the browser
+  # Every 2nd grid cell in each direction with any stress (nonzero once stored
+  # to 0.01 N/m2; no minimum, #134); the browser
   # thins these further when zoomed out. Four little-endian int16 per arrow:
   # 0-based column, 0-based row, u * 100, v * 100.
   arrow_stride = 2L
   arrow_cells = cube |>
     dplyr::mutate(ix = (cell - 1L) %% length(xs), iy = (cell - 1L) %/% length(xs)) |>
     dplyr::filter(ix %% arrow_stride == 0, iy %% arrow_stride == 0,
-                  !is.na(BSS_u), !is.na(BSS_v), BSS_magnitude > 0.1)
+                  !is.na(BSS_u), !is.na(BSS_v), round(BSS_u * 100) != 0 | round(BSS_v * 100) != 0)
   for (yr in 0:21) {
     one_year = arrow_cells[arrow_cells$year == yr, ]
     values = rbind(one_year$ix, one_year$iy, round(one_year$BSS_u * 100), round(one_year$BSS_v * 100))
@@ -189,10 +190,16 @@ build_region = function(region, in_dir, view) {
 # Bed stress arrows for a Paltide2 region, from the lon/lat/u/v files in
 # `vec_dir` (bss_vectors_07.ascii, ...), in the same format as build_region()'s.
 # u and v are signed stress components in N/m2; their magnitude tracks the bss90
-# layer. `stranded` lists, per year from 0, the cells to leave out.
+# layer. `bss_cells` lists, per year from 0, the cells with a bss90 value: the
+# vector files also cover some cells without one (no model output, stranded water).
 # Returns the years written, as not every region has every year.
-write_paltide2_arrows = function(vec_dir, layer_dir, xs, ys, stranded) {
-  # every 4th 0.02 degree cell: about PALTIDE1's arrow density (every 2nd of ~0.04)
+write_paltide2_arrows = function(vec_dir, layer_dir, xs, ys, bss_cells) {
+  # every 4th 0.02 degree column: about PALTIDE1's arrow density (every 2nd of
+  # ~0.04), with any stress (nonzero once stored to 0.01 N/m2; no minimum, #134).
+  # Every row: on this 0.02 degree grid a row is shorter on screen than a column
+  # is wide, by cos(latitude), so the browser needs every row to pick rows that
+  # match the columns at any latitude and zoom. Storing a subset made bands where
+  # the subset's spacing changed (#136).
   arrow_stride = 4L
   files = list.files(vec_dir, pattern = "^bss_vectors_\\d{2}\\.ascii$")
   years = as.integer(sub("^bss_vectors_(\\d{2})\\.ascii$", "\\1", files))
@@ -201,8 +208,8 @@ write_paltide2_arrows = function(vec_dir, layer_dir, xs, ys, stranded) {
     ix = match(sprintf("%.4f", xyuv$x), sprintf("%.4f", xs)) - 1L
     iy = match(sprintf("%.4f", xyuv$y), sprintf("%.4f", ys)) - 1L
     stopifnot(!anyNA(ix), !anyNA(iy), !anyNA(xyuv$u), !anyNA(xyuv$v))
-    keep = ix %% arrow_stride == 0 & iy %% arrow_stride == 0 & sqrt(xyuv$u^2 + xyuv$v^2) > 0.1 &
-      !(iy * length(xs) + ix + 1L) %in% stranded[[years[i] + 1]]
+    keep = ix %% arrow_stride == 0 & (round(xyuv$u * 100) != 0 | round(xyuv$v * 100) != 0) &
+      (iy * length(xs) + ix + 1L) %in% bss_cells[[years[i] + 1]]
     # PALTIDE2's u, v are opposite in sign to PALTIDE1's (median 180 degrees
     # apart on shared cells at 0 ka), so negate them into PALTIDE1's convention
     values = rbind(ix[keep], iy[keep], round(-xyuv$u[keep] * 100), round(-xyuv$v[keep] * 100))
@@ -211,7 +218,8 @@ write_paltide2_arrows = function(vec_dir, layer_dir, xs, ys, stranded) {
     writeBin(as.integer(values), path, size = 2, endian = "little")
     stopifnot(file.size(path) == sum(keep) * 8)
   }
-  jsonlite::write_json(list(xs = xs, ys = ys, stride = arrow_stride),
+  # `row_stride`: rows written every this many; without it (PALTIDE1) every `stride`th
+  jsonlite::write_json(list(xs = xs, ys = ys, stride = arrow_stride, row_stride = 1L),
                        file.path(layer_dir, "arrow_axes.json"),
                        auto_unbox = TRUE, digits = NA)
   sort(years)
@@ -307,6 +315,7 @@ build_paltide2 = function(region, label, view, dir) {
   # layers blanked on stranded water; RSL and ice thickness are kept (open question, #121)
   blanked = c("bss90", "strat", "amp", "range", "depth")
   stranded_cells = vector("list", 22)
+  bss_cells = vector("list", 22) # where arrows may go
   cube = vector("list", 22)
   checks = vector("list", 22)
   for (year in 0:21) {
@@ -324,6 +333,7 @@ build_paltide2 = function(region, label, view, dir) {
       v = rep(NA_real_, n_cells)
       v[cell_of(xyz)] = xyz$value
       if (prefix %in% blanked) v[stranded] = NA
+      if (prefix == "bss90") bss_cells[[year + 1]] = which(!is.na(v))
       full[[prefix]] = v[wet_cells]
       # ice thickness 0 means no ice
       shown = if (prefix == "icethk") ifelse(v > 0, v, NA) else v
@@ -368,7 +378,7 @@ build_paltide2 = function(region, label, view, dir) {
   gc()
 
   arrow_years = write_paltide2_arrows(file.path(dir, "ascii_bssvectors"), layer_dir, xs, ys,
-                                      stranded_cells)
+                                      bss_cells)
 
   # Static bits -------------------------------------------------------------
 
@@ -428,6 +438,7 @@ transfer2 = "./data/raw/Transfer2"
 # Rscript data_pre_processing/build_backend.R [nw_europe_p2] [patagonia]; no args builds both
 todo = commandArgs(trailingOnly = TRUE)
 if (length(todo) == 0) todo = c("nw_europe_p2", "patagonia")
+stopifnot("unknown region" = all(todo %in% c("nw_europe_p2", "patagonia")))
 
 if ("nw_europe_p2" %in% todo) {
   build_paltide2("nw_europe_p2", "Northwest European Shelf",
