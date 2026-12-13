@@ -163,7 +163,7 @@ ts_layout = function(p, dark) {
       paper_bgcolor = "rgba(0,0,0,0)",
       plot_bgcolor = "rgba(0,0,0,0)",
       font = list(family = "Inter, system-ui, sans-serif", size = 12, color = ink),
-      xaxis = list(title = "Thousand years BP", range = c(22,0),
+      xaxis = list(title = "Thousand years BP", range = c(22, -0.5), # -0.5: room for the 0 K BP marker, which plotly clips at the edge
                    gridcolor = grid, zeroline = FALSE,
                    # guide line at the cursor's year
                    showspikes = TRUE, spikemode = "across", spikesnap = "cursor",
