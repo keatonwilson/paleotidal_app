@@ -1,0 +1,17 @@
+# roborev reviews every commit. Unset keys use the global defaults.
+agent = 'claude-code'
+exclude_patterns = ['renv.lock', 'renv/activate.R', 'data/**', 'www/layers/**']
+
+review_guidelines = """
+A public R Shiny app showing pre-built paleotidal model outputs. Every push to main deploys a preview.
+- Scientific correctness first: flag wrong units, signs (PALTIDE2 arrow vectors are negated to match
+  PALTIDE1), year or region indexing, grid bounds, and legend domains in R/mod_map.R that no longer
+  match the palettes in build_backend.R.
+- Use statics[[region]]$years[[prefix]]; never assume every layer has every year or the same grid.
+- The app reads pre-built files: flag rendering layers in R or loading a whole parquet cube. SQL must
+  not be built from unvalidated input.
+- Flag anything that could commit or print .Renviron credentials.
+- Follow CLAUDE.md conventions: namespaced calls, Shiny modules, renv.lock updated with new packages.
+- There is no test suite. Don't ask for one; do flag code that would stop the app loading.
+- Simplicity is a goal. Prioritise correctness and security over style.
+"""
